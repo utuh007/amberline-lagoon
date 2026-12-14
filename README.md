@@ -2,8 +2,22 @@
 
 *Cast, read the water, land the legend.*
 
-A complete browser fishing game drawn entirely in canvas — no images, no audio
-files, no network. Four spots (Amberline Dock, Cinder River, Paintbox Reef,
+A complete browser fishing game in real-time 3D (Three.js, vendored locally
+under `game/vendor/three.min.js`) — no images, no audio files, no network.
+The lagoon is a stylised-realistic 3D world, every surface painted
+procedurally at load (wood grain, bark, rock, sand, leaves, cloth, fish
+scales): a custom water shader with deep saturated colour, fresnel sky
+reflection, sun glitter and foam; displaced snow-capped mountains;
+leaf-cluster pines and drooping palms; a plank dock with nails, wet posts
+and a lit lantern; a fully human angler — sculpted face with blinking
+eyes that track the bobber, strand-textured hair and beard, jointed
+fingers wrapped around the grip, layered outdoor clothing, IK arms that
+crank the reel in sync; and wet-sheened scale-textured fish with
+fluttering fins that leap during the fight. Caustics in the shallows,
+contact foam at the dock and boat, drifting cloud shadows, dragonflies
+over the reeds and a cinematic vignette grade. Soft
+shadows, ACES tone mapping, fog, rain, fireflies and a cinematic camera,
+with the HUD and meters on a crisp 2D overlay. Four spots (Amberline Dock, Cinder River, Paintbox Reef,
 Moonlit Lagoon), 25 original species from Pale Minnow to the Amber Leviathan,
 a living clock (dawn / day / dusk / night) and weather (clear / wind / rain)
 that decide who bites, and a reel fight you win by feel: hold to gain line,
@@ -46,7 +60,8 @@ Or open `game/index.html` through any static file server.
   fake-outs, surge telegraphs, and fully procedural WebAudio (cast whoosh,
   splash, bite alarm, reel clicks, line strain, catch jingles, water ambience).
 - **Structure**: `game/src/data.js` (species/spots/gear/quests),
-  `scene.js` (sky, water, dock, angler), `fish-art.js` (per-species
+  `scene3d.js` (Three.js lagoon: water, dock, angler, fish models, weather,
+  camera), `fish-art.js` (per-species
   illustration), `ui.js` (shop/journal/spots/modes/help panels),
   `audio.js` (synth sound), `main.js` (state, casting, bite, reel fight,
   progression, screenshot staging via `?shot=cover|reel|journal|night`).

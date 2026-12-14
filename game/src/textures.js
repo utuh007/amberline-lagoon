@@ -213,19 +213,20 @@ export function glowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-// Sun-warmed human skin: pore speckle, faint freckles, soft mottling so
-// the angler's face and hands never read as flat plastic.
+// Bright healthy human skin: warm and light, gentle rosy mottling and
+// only the faintest freckles, so the angler reads friendly in any light
+// and never sunburnt, shadowed or severe.
 export function skinTexture() {
   return makeCanvas(256, (g, s) => {
     const rand = rng(7301);
     const grad = g.createLinearGradient(0, 0, s, s);
-    grad.addColorStop(0, '#c98a5c'); grad.addColorStop(0.55, '#b97a4e');
-    grad.addColorStop(1, '#a96c42');
+    grad.addColorStop(0, '#e6b088'); grad.addColorStop(0.55, '#dda078');
+    grad.addColorStop(1, '#d29468');
     g.fillStyle = grad; g.fillRect(0, 0, s, s);
-    speckle(g, s, rand, 90, ['#d69a68', '#9c5f38', '#c47e52'], 12, 46, 0.28);
-    speckle(g, s, rand, 2600, ['#8a5230', '#e0aa7c', '#a96c42'], 0.5, 1.5, 0.5);
-    speckle(g, s, rand, 130, ['#7a4526'], 0.7, 1.8, 0.55); // freckles
-    g.strokeStyle = 'rgba(122,69,38,0.20)';
+    speckle(g, s, rand, 90, ['#eec09a', '#d99e72', '#e8b088'], 12, 46, 0.22);
+    speckle(g, s, rand, 1800, ['#c98a5c', '#f2cda6', '#dda078'], 0.5, 1.4, 0.32);
+    speckle(g, s, rand, 50, ['#c98a5c'], 0.7, 1.5, 0.3); // faint freckles
+    g.strokeStyle = 'rgba(180,120,80,0.14)';
     for (let i = 0; i < 42; i++) { // fine creases
       g.lineWidth = 0.8; g.beginPath();
       const x = rand() * s, y = rand() * s;
@@ -235,16 +236,16 @@ export function skinTexture() {
   });
 }
 
-// Hair and beard strands: thousands of dark strokes with sunlit tips,
-// salt-and-pepper flecks for a weathered outdoorsman.
+// Hair and short beard strands: warm mid-brown strokes with sunlit
+// tips and a few grey flecks — neat and friendly, never a dark mass.
 export function hairTexture() {
   return makeCanvas(256, (g, s) => {
     const rand = rng(8602);
-    g.fillStyle = '#3a2a1c'; g.fillRect(0, 0, s, s);
+    g.fillStyle = '#6e5138'; g.fillRect(0, 0, s, s);
     for (let i = 0; i < 2600; i++) {
       const x = rand() * s, y = rand() * s, len = 14 + rand() * 30;
-      const grey = rand() > 0.86;
-      g.strokeStyle = grey ? '#b8b0a2' : ['#241708', '#4a3423', '#5f4630', '#2e2014'][Math.floor(rand() * 4)];
+      const grey = rand() > 0.9;
+      g.strokeStyle = grey ? '#cbb9a4' : ['#543e2a', '#7a5a3c', '#8a6a48', '#634832'][Math.floor(rand() * 4)];
       g.globalAlpha = 0.5 + rand() * 0.5;
       g.lineWidth = 0.9 + rand() * 1.1;
       g.beginPath(); g.moveTo(x, y);

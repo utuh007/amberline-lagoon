@@ -1,9 +1,10 @@
-// The human angler of Amberline Lagoon. A fully procedural adult figure
-// at roughly seven-and-a-half heads tall: sculpted head with eyes that
-// blink and track the bobber, strand-textured hair and beard, jointed
-// fingers wrapped around the rod grip, layered outdoor clothing and a
-// two-bone IK solve so both hands stay exactly where the rod puts them.
-// No model files, no image assets — geometry and canvas textures only.
+// The angler of Amberline Lagoon: an ordinary man in his thirties out
+// fishing for the weekend. Clean-shaven, short dark hair under a plain
+// baseball cap, hoodie, jeans and sneakers. Fully procedural — sculpted
+// head with eyes that blink and track the bobber, jointed fingers
+// wrapped around the rod grip, and a two-bone IK solve so both hands
+// stay exactly where the rod puts them. No model files, no image
+// assets — geometry and canvas textures only.
 import { skinTexture, hairTexture, clothTexture } from './textures.js';
 
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -87,15 +88,12 @@ function buildHand(skin, side) {
   return hand;
 }
 
-// Friendly sculpted head turned three-quarter toward the camera: bright
-// warm skin, relaxed straight brows, normal brown eyes with visible
-// whites, a gentle smile and a short neat brown beard hugging the jaw.
-// Deliberately soft and kind — nothing dark, pointed or severe.
+// Ordinary young man's head turned three-quarter toward the camera:
+// clean-shaven warm skin, short dark hair, a plain navy baseball cap,
+// relaxed brows, normal brown eyes with visible whites and an easy
+// resting smile. Just a regular guy who fishes on weekends.
 function buildHead(mats) {
-  const { skin, skinDark, hair, straw, strawBand } = mats;
-  // solid warm brown for beard/moustache/sideburns: strand texture blew
-  // out white under the face light and read as a pale goatee
-  const beardMat = std('#6e5138', { roughness: 0.96 });
+  const { skin, skinDark, hair, cap, capBrim } = mats;
   const head = new THREE.Group();
   const skull = ellipsoid(0.168, skin, -0.012, 0.035, 0, 0.98, 1.06, 0.92);
   head.add(skull);
@@ -103,7 +101,7 @@ function buildHead(mats) {
   head.add(face);
   const jaw = ellipsoid(0.114, skin, 0.045, -0.128, 0, 1.02, 0.8, 0.88);
   head.add(jaw);
-  const chin = ellipsoid(0.042, skin, 0.1, -0.162, 0, 0.95, 0.8, 0.9); // tucked inside the beard
+  const chin = ellipsoid(0.046, skin, 0.1, -0.162, 0, 0.95, 0.82, 0.9); // clean-shaven chin
   head.add(chin);
   for (const side of [-1, 1]) {
     head.add(ellipsoid(0.058, skin, 0.1, -0.038, side * 0.1, 0.92, 0.82, 0.76)); // soft cheek
@@ -116,8 +114,8 @@ function buildHead(mats) {
     earInner.position.set(-0.02, -0.005, side * 0.168);
     earInner.rotation.y = side > 0 ? 0.25 : Math.PI - 0.25;
     head.add(earInner);
-    // short neat sideburn, brown, ending above the jaw
-    const burn = ellipsoid(0.04, beardMat, 0.005, -0.07, side * 0.134, 0.68, 1.25, 0.46);
+    // short sideburn ending at mid-ear, like a fresh haircut
+    const burn = ellipsoid(0.032, hair, 0.0, -0.015, side * 0.14, 0.62, 1.1, 0.42);
     head.add(burn);
   }
   // soft brow area + friendly rounded nose, no sharp bridge or point
@@ -130,8 +128,8 @@ function buildHead(mats) {
     head.add(ellipsoid(0.022, skin, 0.162, -0.06, side * 0.03, 0.95, 0.7, 0.85));
     head.add(ellipsoid(0.0075, std('#8a5f42', { roughness: 0.7 }), 0.176, -0.07, side * 0.019, 1, 0.6, 1));
   }
-  // natural lips in a gentle resting smile: corners lifted, mouth
-  // clearly visible above the short beard, never a tense dark line
+  // natural lips in an easy resting smile on a clean-shaven face:
+  // corners lifted, mouth clearly visible, never a tense dark line
   const lipMat = std('#b96a58', { roughness: 0.6 });
   const upperLip = ellipsoid(0.031, lipMat, 0.148, -0.104, 0, 0.72, 0.48, 1.55);
   const lowerLip = ellipsoid(0.03, lipMat, 0.147, -0.129, 0, 0.76, 0.58, 1.38);
@@ -174,51 +172,42 @@ function buildHead(mats) {
     // an angry slant: inner end no lower than the outer end
     const brow = capsuleBetween(
       V3(0.15, 0.09, side * 0.028), V3(0.142, 0.09, side * 0.102), 0.0125,
-      std('#634832', { roughness: 0.95 }));
+      std('#3a2a1c', { roughness: 0.95 }));
     head.add(brow);
     eyes.push({ eye, lid, brow, side });
   }
-  // neat brown hair at the back and sides, escaping under the hat brim
-  const hairBack = ellipsoid(0.17, hair, -0.05, 0.05, 0, 0.92, 1.04, 0.93);
+  // short dark hair: a close shell over the back and sides of the skull
+  // with a tidy hairline above the forehead, visible below the cap
+  const hairBack = ellipsoid(0.172, hair, -0.045, 0.055, 0, 0.94, 1.02, 0.94);
   head.add(hairBack);
-  const hairNape = ellipsoid(0.105, hair, -0.1, -0.1, 0, 0.82, 1.05, 0.92);
+  const hairNape = ellipsoid(0.1, hair, -0.105, -0.085, 0, 0.8, 0.95, 0.9);
   head.add(hairNape);
-  // short trimmed beard: a thin rounded shell along the jaw only, chin
-  // rounded with NO point, mouth and cheeks fully clear above it
-  const beard = ellipsoid(0.114, beardMat, 0.058, -0.168, 0, 0.98, 0.86, 0.94);
-  head.add(beard);
-  const beardChin = ellipsoid(0.07, beardMat, 0.102, -0.222, 0, 1, 0.9, 0.96); // rounded, never pointed
-  head.add(beardChin);
-  const moustacheMat = beardMat;
-  for (const side of [-1, 1]) {
-    const moustache = capsuleBetween(
-      V3(0.156, -0.094, side * 0.005), V3(0.142, -0.104, side * 0.048), 0.0105, moustacheMat);
-    head.add(moustache);
+  const hairline = ellipsoid(0.145, hair, 0.045, 0.115, 0, 0.9, 0.62, 0.94);
+  head.add(hairline);
+  // plain navy baseball cap worn forwards: panelled dome, curved peak
+  // shading the eyes a little, button on top, strap at the back
+  const capDome = ellipsoid(0.185, cap, -0.015, 0.145, 0, 1.02, 0.78, 0.96);
+  head.add(capDome);
+  const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.19, 0.055, 26), cap);
+  capBand.position.set(-0.012, 0.108, 0);
+  capBand.scale.z = 0.95;
+  capBand.castShadow = true;
+  head.add(capBand);
+  const peak = ellipsoid(0.16, capBrim, 0.2, 0.1, 0, 1.25, 0.16, 0.92);
+  peak.rotation.z = -0.14;
+  head.add(peak);
+  const peakUnder = ellipsoid(0.15, capBrim, 0.2, 0.088, 0, 1.2, 0.12, 0.88);
+  peakUnder.rotation.z = -0.14;
+  head.add(peakUnder);
+  head.add(ellipsoid(0.028, capBrim, -0.015, 0.285, 0, 1, 0.55, 1)); // top button
+  for (const a of [-0.9, -0.3, 0.3, 0.9]) { // panel seams over the dome
+    head.add(capsuleBetween(
+      V3(-0.015 + Math.cos(a) * 0.16, 0.13, Math.sin(a) * 0.16),
+      V3(-0.015, 0.275, 0), 0.006, capBrim));
   }
-  // woven straw hat: dished brim, domed crown, band and chin cord
-  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.275, 0.3, 0.026, 30), straw);
-  brim.position.set(0.005, 0.175, 0);
-  brim.rotation.z = -0.07;
-  brim.castShadow = true;
-  head.add(brim);
-  const brimEdge = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.012, 7, 34), straw);
-  brimEdge.position.copy(brim.position);
-  brimEdge.rotation.x = Math.PI / 2;
-  brimEdge.rotation.y = 0.07;
-  head.add(brimEdge);
-  const crown = ellipsoid(0.185, straw, -0.01, 0.2, 0, 1, 0.72, 0.94);
-  head.add(crown);
-  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.188, 0.196, 0.062, 26), strawBand);
-  band.position.set(-0.008, 0.168, 0);
-  band.scale.z = 0.94;
-  head.add(band);
-  for (const side of [-1, 1]) {
-    head.add(capsuleBetween(V3(-0.02, 0.14, side * 0.17), V3(0.05, -0.16, side * 0.1),
-      0.007, strawBand));
-  }
-  // gentle warm fill from the camera side, far enough out that it lifts
-  // the hat-brim shadow without blowing the mouth and beard to white
-  const faceFill = new THREE.PointLight(0xffe0bc, 0.35, 4.5, 2);
+  // gentle warm fill from the camera side so the cap peak never drops
+  // a dark shadow band across the eyes
+  const faceFill = new THREE.PointLight(0xffe0bc, 0.2, 4.5, 2);
   faceFill.position.set(1.15, 0.35, 1.45);
   head.add(faceFill);
   head.userData = { eyes, mouthLine, upperLip, lowerLip };
@@ -231,66 +220,62 @@ function buildHead(mats) {
 export function buildHumanAngler() {
   const skinTex = skinTexture(); skinTex.repeat.set(2, 2);
   const hairTex = hairTexture(); hairTex.repeat.set(2, 2);
-  // olive field jacket: unmistakably clothing against warm skin, with
-  // dark shoulder panels, rust buff and khaki cargo trousers below
-  const jacketTex = clothTexture('#5f6b38'); jacketTex.repeat.set(5, 5);
-  const pantsTex = clothTexture('#6a6747'); pantsTex.repeat.set(4, 4);
+  // weekend-casual clothes: slate-blue hoodie over a white tee, faded
+  // jeans, grey sneakers and a plain navy baseball cap
+  const jacketTex = clothTexture('#4a6b7c'); jacketTex.repeat.set(5, 5);
+  const pantsTex = clothTexture('#41536e'); pantsTex.repeat.set(4, 4);
   const grayTex = clothTexture('#d9d9d9'); grayTex.repeat.set(4, 4);
   const mats = {
     skin: std('#ffffff', { map: skinTex, bumpMap: skinTex, bumpScale: 0.08, roughness: 0.78 }),
     skinDark: std('#e8c0a0', { map: skinTex, roughness: 0.62 }),
-    hair: std('#ffffff', { map: hairTex, bumpMap: hairTex, bumpScale: 0.25, roughness: 0.94 }),
-    straw: std('#e8c078', { map: clothTexture('#e8b85a'), bumpMap: grayTex, bumpScale: 0.5, roughness: 0.9 }),
-    strawBand: std('#7a3a2c', { map: grayTex, roughness: 0.88 }),
-    jacket: std('#ffffff', { map: jacketTex, bumpMap: jacketTex, bumpScale: 0.1, roughness: 0.88 }),
-    jacketDark: std('#2c351f', { map: grayTex, bumpMap: grayTex, bumpScale: 0.14, roughness: 0.92 }),
-    shirt: std('#e8e0cc', { map: grayTex, roughness: 0.92 }),
+    hair: std('#4a3826', { map: hairTex, bumpMap: hairTex, bumpScale: 0.25, roughness: 0.94 }),
+    cap: std('#2e4057', { map: grayTex, bumpMap: grayTex, bumpScale: 0.08, roughness: 0.9 }),
+    capBrim: std('#24344a', { map: grayTex, roughness: 0.92 }),
+    jacket: std('#ffffff', { map: jacketTex, bumpMap: jacketTex, bumpScale: 0.1, roughness: 0.9 }),
+    jacketDark: std('#37505f', { map: grayTex, bumpMap: grayTex, bumpScale: 0.14, roughness: 0.92 }),
+    shirt: std('#f2efe6', { map: grayTex, roughness: 0.92 }),
     pants: std('#ffffff', { map: pantsTex, bumpMap: pantsTex, bumpScale: 0.1, roughness: 0.92 }),
-    pantsDark: std('#4c4a33', { map: grayTex, bumpMap: grayTex, bumpScale: 0.1, roughness: 0.94 }),
-    boot: std('#1c2b20', { roughness: 0.58 }), // dark green wader rubber
-    bootSole: std('#241a12', { roughness: 0.8 }),
+    pantsDark: std('#31415a', { map: grayTex, bumpMap: grayTex, bumpScale: 0.1, roughness: 0.94 }),
+    boot: std('#8b8f94', { map: grayTex, roughness: 0.85 }), // grey sneaker upper
+    bootSole: std('#f0ede4', { roughness: 0.7 }), // white sneaker sole
     leather: std('#5f4228', { roughness: 0.62 }),
     metal: std('#c9ccd1', { metalness: 0.85, roughness: 0.28 }),
-    buff: std('#a84e2e', { map: grayTex, roughness: 0.95 }),
+    buff: std('#d8d2c2', { map: grayTex, roughness: 0.95 }), // hoodie drawstrings
   };
   mats.skin.color.setRGB(1.06, 0.98, 0.9); // warm healthy skin, features still readable
   const angler = new THREE.Group();
 
-  // ---- legs: thigh and calf with knees, cargo pockets, wader boots
+  // ---- legs: jeans thigh and calf with knees, sneakers at the ankle
   function leg(side, hip, knee, ankle, toeYaw) {
     const g = new THREE.Group();
-    g.add(capsuleBetween(hip, knee, 0.152, mats.pants)); // thick cargo thigh
-    g.add(ellipsoid(0.128, mats.pants, knee.x, knee.y, knee.z, 1.02, 0.95, 0.98));
-    g.add(capsuleBetween(knee, ankle, 0.118, mats.pants)); // calf in trouser leg
-    // cargo pocket with flap and button on the outer thigh
-    const pocket = box(0.23, 0.27, 0.07, mats.pantsDark,
-      (hip.x + knee.x) / 2 + 0.02, (hip.y + knee.y) / 2, side * 0.285);
+    g.add(capsuleBetween(hip, knee, 0.148, mats.pants)); // jeans thigh
+    g.add(ellipsoid(0.124, mats.pants, knee.x, knee.y, knee.z, 1.02, 0.95, 0.98));
+    g.add(capsuleBetween(knee, ankle, 0.108, mats.pants)); // calf in jeans leg
+    // jeans front pocket stitching on the outer hip
+    const pocket = box(0.2, 0.16, 0.045, mats.pantsDark,
+      hip.x + 0.08, hip.y - 0.1, side * 0.24);
     g.add(pocket);
-    g.add(box(0.24, 0.08, 0.075, mats.pants, pocket.position.x, pocket.position.y + 0.15, side * 0.288));
-    g.add(ellipsoid(0.022, mats.metal, pocket.position.x, pocket.position.y + 0.15,
-      side * 0.33, 1, 1, 0.55));
-    // knee crease shading
+    // knee crease shading + rolled jeans cuff above the sneaker
     g.add(ellipsoid(0.07, mats.pantsDark, knee.x - 0.07, knee.y - 0.06, knee.z, 0.8, 0.6, 1));
-    // boot: shaft, foot, toe cap, heel, tread sole, laces
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.132, 0.09, 16), mats.pantsDark);
+    cuff.position.set(ankle.x, ankle.y + 0.1, ankle.z);
+    cuff.castShadow = true;
+    g.add(cuff);
+    // sneaker: ankle collar, upper, toe cap, white sole, laces
     const boot = new THREE.Group();
     boot.position.copy(ankle);
     boot.rotation.y = toeYaw;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.138, 0.148, 0.42, 16), mats.boot);
-    shaft.position.y = 0.14; // wader boot reaching up the calf
-    shaft.castShadow = true;
-    boot.add(shaft);
-    const shaftTop = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.024, 7, 20), mats.leather);
-    shaftTop.position.y = 0.35;
-    shaftTop.rotation.x = Math.PI / 2;
-    boot.add(shaftTop);
-    const foot = ellipsoid(0.145, mats.boot, 0.09, -0.05, 0, 1.8, 0.66, 0.88);
+    const collarShoe = new THREE.Mesh(new THREE.CylinderGeometry(0.105, 0.12, 0.16, 16), mats.boot);
+    collarShoe.position.y = 0.02;
+    collarShoe.castShadow = true;
+    boot.add(collarShoe);
+    const foot = ellipsoid(0.14, mats.boot, 0.09, -0.055, 0, 1.8, 0.62, 0.86);
     boot.add(foot);
-    boot.add(ellipsoid(0.095, mats.boot, 0.29, -0.065, 0, 1.15, 0.66, 0.95));
-    boot.add(box(0.48, 0.075, 0.22, mats.bootSole, 0.1, -0.13, 0)); // thick tread sole
-    boot.add(box(0.14, 0.11, 0.21, mats.bootSole, -0.11, -0.105, 0));
+    boot.add(ellipsoid(0.09, mats.bootSole, 0.29, -0.075, 0, 1.15, 0.6, 0.92)); // toe cap
+    boot.add(box(0.48, 0.07, 0.21, mats.bootSole, 0.1, -0.135, 0)); // white sole
     for (let i = 0; i < 4; i++) {
-      boot.add(capsuleBetween(V3(0.02 + i * 0.055, 0.035 - i * 0.012, -0.055),
-        V3(0.045 + i * 0.055, 0.045 - i * 0.012, 0.055), 0.011, mats.leather));
+      boot.add(capsuleBetween(V3(0.0 + i * 0.055, 0.03 - i * 0.014, -0.05),
+        V3(0.025 + i * 0.055, 0.04 - i * 0.014, 0.05), 0.011, mats.bootSole));
     }
     g.add(boot);
     return g;
@@ -309,9 +294,9 @@ export function buildHumanAngler() {
   torso.add(abdomen);
   const chest = ellipsoid(0.262, mats.jacket, 0.03, 0.58, 0, 0.97, 1.03, 1.3);
   torso.add(chest);
-  // dark shoulder yoke panel across the upper chest and back
-  const yoke = ellipsoid(0.258, mats.jacketDark, 0.015, 0.74, 0, 0.94, 0.52, 1.28);
-  torso.add(yoke);
+  // hood resting behind the neck and shoulders
+  const hood = ellipsoid(0.2, mats.jacketDark, -0.16, 0.78, 0, 0.72, 0.85, 1.25);
+  torso.add(hood);
   for (const side of [-1, 1]) { // pectorals + broad deltoid shoulder caps
     torso.add(ellipsoid(0.125, mats.jacket, 0.19, 0.6, side * 0.15, 0.72, 0.98, 1.02));
     torso.add(ellipsoid(0.145, mats.jacketDark, 0.01, 0.77, side * 0.325, 1.02, 0.98, 1.02));
@@ -321,32 +306,23 @@ export function buildHumanAngler() {
   }
   const back = ellipsoid(0.23, mats.jacketDark, -0.12, 0.52, 0, 0.66, 1.22, 1.16);
   torso.add(back);
-  // open jacket front: shirt V, zipper teeth, collar, storm flap
-  const shirtV = ellipsoid(0.14, mats.shirt, 0.205, 0.6, 0, 0.62, 1.45, 0.8);
+  // white tee showing at the neckline of the hoodie
+  const shirtV = ellipsoid(0.13, mats.shirt, 0.2, 0.72, 0, 0.6, 0.9, 0.78);
   torso.add(shirtV);
+  // kangaroo pocket across the belly, the everyday hoodie giveaway
+  const kangaroo = box(0.09, 0.24, 0.4, mats.jacketDark, 0.235, 0.2, 0);
+  torso.add(kangaroo);
   for (const side of [-1, 1]) {
-    const lapel = box(0.045, 0.56, 0.13, mats.jacketDark, 0.245, 0.56, side * 0.11, side * 0.05);
-    lapel.rotation.y = side * -0.32;
-    torso.add(lapel);
-    // bellows chest + hip pockets: proud of the jacket, flaps and
-    // metal snap buttons readable from the side at screenshot size
-    const chestPocket = box(0.07, 0.19, 0.21, mats.jacketDark, 0.25, 0.5, side * 0.21);
-    torso.add(chestPocket);
-    torso.add(box(0.075, 0.065, 0.22, mats.jacket, 0.255, 0.62, side * 0.21));
-    const hipPocket = box(0.07, 0.22, 0.24, mats.jacketDark, 0.23, 0.15, side * 0.22);
-    torso.add(hipPocket);
-    torso.add(box(0.075, 0.07, 0.25, mats.jacket, 0.235, 0.285, side * 0.22));
-    torso.add(ellipsoid(0.026, mats.metal, 0.295, 0.62, side * 0.21, 0.55, 1, 1));
-    torso.add(ellipsoid(0.026, mats.metal, 0.275, 0.285, side * 0.22, 0.55, 1, 1));
+    const opening = box(0.05, 0.2, 0.07, mats.jacket, 0.26, 0.24, side * 0.19, side * 0.5);
+    torso.add(opening);
+    // drawstrings hanging from the hood neckline
+    torso.add(capsuleBetween(V3(0.24, 0.8, side * 0.06), V3(0.275, 0.58, side * 0.075),
+      0.013, mats.buff));
+    torso.add(ellipsoid(0.02, mats.metal, 0.275, 0.56, side * 0.075, 0.8, 1.2, 0.8));
   }
-  // full-length dark zipper tape with metal teeth and a pull tab
-  torso.add(box(0.03, 0.62, 0.055, mats.jacketDark, 0.272, 0.42, 0));
-  for (let i = 0; i < 11; i++) {
-    torso.add(box(0.02, 0.03, 0.032, mats.metal, 0.29 - i * 0.003, 0.68 - i * 0.052, 0));
-  }
-  torso.add(box(0.016, 0.075, 0.04, mats.metal, 0.3, 0.72, 0));
-  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.065, 9, 22), mats.jacketDark);
-  collar.position.set(0.02, 0.86, 0); // standing collar around the buff
+  // soft hoodie neckline ribbing around the tee
+  const collar = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.045, 9, 22), mats.jacketDark);
+  collar.position.set(0.02, 0.86, 0);
   collar.rotation.x = Math.PI / 2 - 0.32;
   collar.scale.set(1, 1.15, 1);
   collar.castShadow = true;
@@ -356,13 +332,13 @@ export function buildHumanAngler() {
   hem.scale.z = 1.18;
   hem.castShadow = true;
   torso.add(hem);
-  // belt with buckle over the pelvis
-  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.268, 0.085, 22), mats.leather);
+  // jeans waistband with a plain belt and buckle
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.262, 0.268, 0.075, 22), mats.leather);
   belt.position.y = -0.03;
   belt.scale.z = 1.18;
   torso.add(belt);
-  torso.add(box(0.04, 0.08, 0.13, mats.metal, 0.255, -0.03, 0));
-  // neck, trapezius, buff scarf with a knot
+  torso.add(box(0.04, 0.07, 0.12, mats.metal, 0.255, -0.03, 0));
+  // neck and trapezius into the hoodie shoulders
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.095, 0.2, 16), mats.skin);
   neck.position.set(0.035, 0.9, 0);
   neck.castShadow = true;
@@ -371,15 +347,9 @@ export function buildHumanAngler() {
     torso.add(capsuleBetween(V3(0.02, 0.98, side * 0.05), V3(-0.02, 0.78, side * 0.31),
       0.082, mats.jacket)); // trapezius into the broad shoulders
   }
-  const buff = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.052, 10, 24), mats.buff);
-  buff.position.set(0.03, 0.83, 0); // sits low so jaw and beard stay clear
-  buff.rotation.x = Math.PI / 2 - 0.22;
-  buff.castShadow = true;
-  torso.add(buff);
-  torso.add(ellipsoid(0.055, mats.buff, 0.15, 0.8, 0.09, 1, 1.25, 0.85));
   const head = buildHead(mats);
   head.position.set(0.055, 1.14, 0);
-  head.rotation.y = -0.82; // friendly three-quarter turn toward the camera
+  head.rotation.y = -0.58; // friendly three-quarter turn toward the camera
   head.scale.setScalar(1.27); // face readable at screenshot size
   torso.add(head);
   angler.add(torso);
@@ -387,9 +357,9 @@ export function buildHumanAngler() {
   // ---- arms: IK chains with deltoid, sleeve, cuff, detailed hands
   const arms = {};
   for (const side of [-1, 1]) {
-    // thick jacket sleeves: only the hand itself is skin
-    const upper = limbMesh(0.108, 0.142, mats.jacket);
-    const fore = limbMesh(0.078, 0.104, mats.jacket);
+    // hoodie sleeves: only the hand itself is skin
+    const upper = limbMesh(0.1, 0.132, mats.jacket);
+    const fore = limbMesh(0.072, 0.098, mats.jacket);
     const elbowPad = ellipsoid(0.1, mats.jacketDark, 0, 0, 0, 1, 1, 1);
     const cuff = limbMesh(0.088, 0.1, mats.jacketDark);
     const hand = buildHand(mats.skin, side);
@@ -435,7 +405,7 @@ export function poseHumanAngler(angler, view, gripWorld, buttWorld, crankWorld, 
   abdomen.scale.set(0.96 * breath, 1.06, 1.18 * breath);
   // head: look toward bobber/fish (right and down), snap up on the bite
   const lookDown = view.state === 'waiting' || reeling ? 0.3 : view.state === 'bite' ? -0.05 : 0.12;
-  head.rotation.y = -0.82 + Math.sin(t * 0.7) * 0.07 + (reeling ? 0.18 : 0);
+  head.rotation.y = -0.58 + Math.sin(t * 0.7) * 0.07 + (reeling ? 0.18 : 0);
   head.rotation.z = -lookDown + (tense ? Math.sin(t * 26) * 0.012 : 0);
   head.rotation.x = Math.sin(t * 0.9) * 0.03;
   // blink every few seconds; under tension he looks focused, never

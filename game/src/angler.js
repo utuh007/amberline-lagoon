@@ -88,127 +88,241 @@ function buildHand(skin, side) {
   return hand;
 }
 
-// Ordinary young man's head turned three-quarter toward the camera:
-// clean-shaven warm skin, short dark hair, a plain navy baseball cap,
-// relaxed brows, normal brown eyes with visible whites and an easy
-// resting smile. Just a regular guy who fishes on weekends.
-function buildHead(mats) {
-  const { skin, skinDark, hair, cap, capBrim } = mats;
+// ---- natural sculpted head -------------------------------------------
+// One continuous mesh deformed from a sphere: cranium, forehead,
+// temples, cheekbones, eye sockets, brow, nose, lips area, jaw and
+// chin are displaced into the surface itself, so no feature is a blob
+// glued onto a ball. Eyes, lids, brows and lips sit *in* that surface.
+const gauss = (v, w) => Math.exp(-(v * v) / (w * w));
+const smooth = (a, b, v) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+function profileAt(points, y) {
+  for (let i = 0; i < points.length - 1; i++) {
+    const [y0, v0] = points[i], [y1, v1] = points[i + 1];
+    if (y <= y0 && y >= y1) {
+      const t = smooth(y1, y0, y);
+      return v1 + (v0 - v1) * t;
+    }
+  }
+  return points[points.length - 1][1];
+}
+function sculptedHeadGeometry() {
+  const geo = new THREE.SphereGeometry(1, 110, 84);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const skinBase = new THREE.Color('#c98a5e');
+  const skinLight = new THREE.Color('#dda273');
+  const skinShade = new THREE.Color('#b2764a');
+  const rosy = new THREE.Color('#c97a58');
+  const lipTone = new THREE.Color('#a05a44');
+  const browTone = new THREE.Color('#4a3423');
+  const tmp = new THREE.Color();
+  // half-width / depth of the head at each height (unit y, top first):
+  // broad cranium, temples, cheekbones, then a jaw that narrows to chin
+  const widthProfile = [[1, 0.55], [0.72, 0.88], [0.42, 0.97], [0.12, 1.0],
+    [-0.18, 0.95], [-0.48, 0.88], [-0.78, 0.72], [-1, 0.48]];
+  const depthProfile = [[1, 0.6], [0.72, 0.92], [0.42, 0.99], [0.1, 1.0],
+    [-0.2, 0.96], [-0.5, 0.88], [-0.8, 0.72], [-1, 0.45]];
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i), py = pos.getY(i), pz = pos.getZ(i);
+    let x = px * 0.162 * profileAt(depthProfile, py);
+    let y = py * 0.207;
+    let z = pz * 0.146 * profileAt(widthProfile, py);
+    const front = smooth(-0.05, 0.72, px); // 1 on the face, 0 at the back
+    const az = Math.abs(z);
+    // forehead slopes gently back into the hairline
+    x -= front * gauss(y - 0.13, 0.075) * 0.012;
+    // brow ridge, then eye sockets carved in beneath it
+    x += front * gauss(y - 0.072, 0.026) * gauss(az - 0.055, 0.052) * 0.007;
+    x -= front * gauss(y - 0.026, 0.034) * gauss(az - 0.057, 0.04) * 0.016;
+    // cheekbones and the soft hollow below them
+    x += front * gauss(y + 0.012, 0.04) * gauss(az - 0.09, 0.045) * 0.011;
+    x -= front * gauss(y + 0.062, 0.032) * gauss(az - 0.078, 0.05) * 0.007;
+    // nose grown out of the face: bridge, tip, base and wings
+    x += front * gauss(z, 0.022) * (gauss(y - 0.045, 0.045) * 0.006
+      + gauss(y + 0.032, 0.024) * 0.029 + gauss(y + 0.062, 0.02) * 0.013);
+    x += front * gauss(az - 0.028, 0.015) * gauss(y + 0.064, 0.018) * 0.009;
+    // philtrum, mouth mound and chin
+    x -= front * gauss(z, 0.02) * gauss(y + 0.092, 0.014) * 0.004;
+    x += front * gauss(z, 0.04) * (gauss(y + 0.094, 0.009) * 0.009
+      + gauss(y + 0.11, 0.01) * 0.011);
+    x -= front * gauss(z, 0.04) * gauss(y + 0.148, 0.012) * 0.005;
+    x += front * gauss(z, 0.042) * gauss(y + 0.176, 0.03) * 0.01;
+    // jaw angles at the back of the jaw, temples slightly hollow
+    x -= smooth(0.2, 0.8, Math.abs(pz)) * gauss(y + 0.1, 0.05) * 0.006;
+    z *= 1 - gauss(y - 0.09, 0.05) * smooth(0.55, 1, Math.abs(pz)) * 0.05;
+    // flatten the back of the skull a touch
+    x += smooth(0.3, 1, -px) * 0.012;
+    pos.setXYZ(i, x, y, z);
+    // skin colour painted per-vertex: warm base, lighter forehead and
+    // nose bridge, rosy cheeks and nose tip, shaded jaw underside
+    tmp.copy(skinBase).lerp(skinLight, front * gauss(y - 0.09, 0.09) * 0.55);
+    tmp.lerp(rosy, front * gauss(y + 0.045, 0.045) * gauss(az - 0.082, 0.045) * 0.5);
+    tmp.lerp(rosy, front * gauss(z, 0.03) * gauss(y + 0.04, 0.03) * 0.35);
+    tmp.lerp(skinShade, smooth(-0.12, -0.21, y) * 0.45);
+    tmp.lerp(skinShade, front * gauss(y - 0.026, 0.03) * gauss(az - 0.057, 0.038) * 0.28);
+    tmp.lerp(skinShade, front * gauss(az - 0.03, 0.014) * gauss(y + 0.052, 0.035) * 0.38);
+    const lipMask = front * smooth(0.042, 0.03, az)
+      * Math.min(1, gauss(y + 0.094, 0.0075) + gauss(y + 0.11, 0.0085));
+    tmp.lerp(lipTone, lipMask * 0.9);
+    const browMask = front * gauss(y - 0.063, 0.0085)
+      * smooth(0.016, 0.03, az) * smooth(0.108, 0.092, az);
+    tmp.lerp(browTone, browMask * 0.95);
+    tmp.convertSRGBToLinear();
+    const grain = 0.985 + 0.03 * Math.sin(px * 91 + py * 57 + pz * 73);
+    colors[i * 3] = tmp.r * grain;
+    colors[i * 3 + 1] = tmp.g * grain;
+    colors[i * 3 + 2] = tmp.b * grain;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function buildNaturalHead(mats) {
+  const { skin, hair, cap, capBrim } = mats;
   const head = new THREE.Group();
-  const skull = ellipsoid(0.168, skin, -0.012, 0.035, 0, 0.98, 1.06, 0.92);
+  const faceSkin = new THREE.MeshStandardMaterial({
+    vertexColors: true, roughness: 0.58, metalness: 0,
+    bumpMap: skin.bumpMap, bumpScale: 0.004,
+  });
+  const srgb = (hex) => new THREE.Color(hex).convertSRGBToLinear();
+  const skinPlain = std(srgb('#c98f66'), { roughness: 0.62 });
+  const skull = new THREE.Mesh(sculptedHeadGeometry(), faceSkin);
+  skull.castShadow = true;
   head.add(skull);
-  const face = ellipsoid(0.15, skin, 0.038, -0.012, 0, 0.94, 1.02, 0.9);
-  head.add(face);
-  const jaw = ellipsoid(0.114, skin, 0.045, -0.128, 0, 1.02, 0.8, 0.88);
-  head.add(jaw);
-  const chin = ellipsoid(0.046, skin, 0.1, -0.162, 0, 0.95, 0.82, 0.9); // clean-shaven chin
-  head.add(chin);
+  // neck tapering into the hoodie collar, jaw shadow above it
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.078, 0.15, 24), skinPlain);
+  neck.position.set(-0.012, -0.235, 0);
+  neck.castShadow = true;
+  head.add(neck);
+  head.add(ellipsoid(0.07, skinPlain, -0.01, -0.185, 0, 0.95, 0.72, 1.05));
+
+  // ears level with eyes-to-nose, close to the skull
   for (const side of [-1, 1]) {
-    head.add(ellipsoid(0.058, skin, 0.1, -0.038, side * 0.1, 0.92, 0.82, 0.76)); // soft cheek
-    // gentle rosy blush, light and diffuse — healthy, never sunburnt
-    head.add(ellipsoid(0.042, std('#e8a184', { roughness: 0.7 }),
-      0.126, -0.058, side * 0.09, 0.5, 0.8, 0.9));
-    const ear = ellipsoid(0.042, skin, -0.028, -0.01, side * 0.148, 0.55, 1, 0.72);
+    const ear = ellipsoid(0.031, skinPlain, -0.012, -0.012, side * 0.134, 0.48, 1.05, 0.45);
+    ear.rotation.x = side * 0.12;
     head.add(ear);
-    const earInner = new THREE.Mesh(new THREE.TorusGeometry(0.024, 0.008, 6, 14, 4.2), skinDark);
-    earInner.position.set(-0.02, -0.005, side * 0.168);
-    earInner.rotation.y = side > 0 ? 0.25 : Math.PI - 0.25;
-    head.add(earInner);
-    // short sideburn ending at mid-ear, like a fresh haircut
-    const burn = ellipsoid(0.032, hair, 0.0, -0.015, side * 0.14, 0.62, 1.1, 0.42);
-    head.add(burn);
   }
-  // soft brow area + friendly rounded nose, no sharp bridge or point
-  const browRidge = ellipsoid(0.088, skin, 0.126, 0.064, 0, 0.58, 0.44, 1.4);
-  head.add(browRidge);
-  const bridge = capsuleBetween(V3(0.14, 0.052, 0), V3(0.178, -0.028, 0), 0.027, skin);
-  head.add(bridge);
-  head.add(ellipsoid(0.036, std('#eab088', { roughness: 0.62 }), 0.186, -0.042, 0, 1.02, 0.88, 0.96));
+
+  // nostril shadows tucked under the sculpted nose tip
   for (const side of [-1, 1]) {
-    head.add(ellipsoid(0.022, skin, 0.162, -0.06, side * 0.03, 0.95, 0.7, 0.85));
-    head.add(ellipsoid(0.0075, std('#8a5f42', { roughness: 0.7 }), 0.176, -0.07, side * 0.019, 1, 0.6, 1));
+    head.add(ellipsoid(0.005, std(srgb('#6e4530'), { roughness: 0.85 }),
+      0.144, -0.072, side * 0.015, 0.9, 0.5, 1));
   }
-  // natural lips in an easy resting smile on a clean-shaven face:
-  // corners lifted, mouth clearly visible, never a tense dark line
-  const lipMat = std('#b96a58', { roughness: 0.6 });
-  const upperLip = ellipsoid(0.031, lipMat, 0.148, -0.104, 0, 0.72, 0.48, 1.55);
-  const lowerLip = ellipsoid(0.03, lipMat, 0.147, -0.129, 0, 0.76, 0.58, 1.38);
-  const mouthLine = box(0.011, 0.006, 0.082, std('#8f5540', { roughness: 0.7 }), 0.163, -0.117, 0);
+
+  // lips with volume: fuller lower lip, defined upper lip, a soft
+  // mouth line that lifts at the corners into a resting smile
+  const lipMat = std(srgb('#9c5a44'), { roughness: 0.52 });
+  const lipCurve = (lift) => new THREE.CatmullRomCurve3([
+    V3(0.138, -0.095 + lift, -0.034), V3(0.148, -0.1 + lift * 0.4, -0.017),
+    V3(0.151, -0.101 + lift * 0.25, 0), V3(0.148, -0.1 + lift * 0.4, 0.017),
+    V3(0.138, -0.095 + lift, 0.034),
+  ]);
+  const upperLip = new THREE.Mesh(new THREE.TubeGeometry(lipCurve(0.004), 24, 0.0012, 6), lipMat);
+  upperLip.visible = false; // lips are sculpted + painted; helpers keep pose hooks
+  const lowerLip = new THREE.Mesh(new THREE.TubeGeometry(lipCurve(-0.002), 24, 0.0012, 6), lipMat);
+  lowerLip.visible = false;
+  const mouthLine = new THREE.Mesh(new THREE.TubeGeometry(lipCurve(0.002), 24, 0.0016, 8),
+    std(srgb('#7e4636'), { roughness: 0.65 }));
+  mouthLine.position.set(-0.009, -0.002, 0);
+  upperLip.castShadow = lowerLip.castShadow = true;
   head.add(upperLip, lowerLip, mouthLine);
-  for (const side of [-1, 1]) { // lifted smile corners + soft cheek crease
-    head.add(ellipsoid(0.013, lipMat, 0.148, -0.108, side * 0.052, 0.8, 0.7, 1.1));
-    head.add(capsuleBetween(V3(0.15, -0.088, side * 0.045), V3(0.142, -0.112, side * 0.062),
-      0.006, std('#d99e72', { roughness: 0.75 })));
-  }
-  // eyes: white, iris, pupil, catch light, blinking upper lid, brow
+
+  // eyes seated in the carved sockets: lids wrap the eyeball, lash
+  // line along the upper lid edge, brow following the brow bone
   const eyes = [];
   for (const side of [-1, 1]) {
     const eye = new THREE.Group();
-    eye.position.set(0.148, 0.028, side * 0.062);
-    eye.rotation.y = side * 0.34;
-    const white = ellipsoid(0.031, std('#fdfaf2', { roughness: 0.22 }), 0, 0, 0, 0.7, 0.9, 1.08);
+    eye.position.set(0.121, 0.03, side * 0.055);
+    eye.rotation.y = side * 0.3;
+    const white = ellipsoid(0.021, std(srgb('#efe6d8'), { roughness: 0.16 }), 0, 0, 0, 0.68, 0.78, 1.12);
     eye.add(white);
-    // warm brown iris of normal size: plenty of white shows around it,
-    // so the eye reads calm and human, never dark or staring
-    const iris = new THREE.Mesh(new THREE.CircleGeometry(0.0145, 18),
-      std('#6e4423', { roughness: 0.18 }));
-    iris.position.set(0.0215, 0.001, 0);
+    const iris = new THREE.Mesh(new THREE.CircleGeometry(0.0095, 24),
+      std(srgb('#4a2c16'), { roughness: 0.12 }));
+    iris.position.set(0.0142, 0.0005, 0.001);
     iris.rotation.y = Math.PI / 2;
     eye.add(iris);
-    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.006, 14),
-      std('#2e1c10', { roughness: 0.16 }));
-    pupil.position.set(0.0228, 0.001, 0);
+    const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.0041, 18),
+      std(srgb('#1d120a'), { roughness: 0.1 }));
+    pupil.position.set(0.015, 0.0005, 0.001);
     pupil.rotation.y = Math.PI / 2;
     eye.add(pupil);
-    const glint = ellipsoid(0.0042, std('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.75 }),
-      0.0235, 0.008, 0.006, 0.6, 1, 1);
-    eye.add(glint);
-    const lid = ellipsoid(0.032, skin, -0.002, 0.019, 0, 0.76, 0.56, 1.05);
+    eye.add(ellipsoid(0.0026, std('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.9 }),
+      0.0158, 0.0048, 0.0042, 0.55, 1, 1));
+    const lidMat = skinPlain.clone(); lidMat.side = THREE.DoubleSide;
+    const lid = new THREE.Mesh(
+      new THREE.SphereGeometry(0.0215, 28, 14, 0, Math.PI * 2, 0, 1.22), lidMat);
+    lid.scale.set(0.72, 1, 1.16);
+    lid.position.y = 0.004;
     eye.add(lid);
-    const lash = box(0.007, 0.0045, 0.05, std('#7a5a3c', { roughness: 0.9 }), 0.017, 0.021, 0);
+    const lash = new THREE.Mesh(new THREE.TorusGeometry(0.0205, 0.0019, 7, 26, Math.PI),
+      std(srgb('#4a3421'), { roughness: 0.9 }));
+    lash.rotation.y = Math.PI / 2;
+    lash.scale.set(1, 0.8, 1);
+    lash.position.set(0.008, 0.001, 0);
     eye.add(lash);
+    const lowerLid = new THREE.Mesh(new THREE.TorusGeometry(0.0195, 0.0026, 7, 26, Math.PI), skinPlain);
+    lowerLid.rotation.set(Math.PI, Math.PI / 2, 0);
+    lowerLid.scale.set(1, 0.72, 1);
+    lowerLid.position.set(0.006, -0.001, 0);
+    eye.add(lowerLid);
     head.add(eye);
-    // straight, relaxed, mid-brown brow sitting level — the opposite of
-    // an angry slant: inner end no lower than the outer end
-    const brow = capsuleBetween(
-      V3(0.15, 0.09, side * 0.028), V3(0.142, 0.09, side * 0.102), 0.0125,
-      std('#3a2a1c', { roughness: 0.95 }));
+    const browCurve = new THREE.CatmullRomCurve3([
+      V3(0.128, 0.07, side * 0.024), V3(0.136, 0.078, side * 0.05),
+      V3(0.132, 0.076, side * 0.08), V3(0.121, 0.068, side * 0.103),
+    ]);
+    const brow = new THREE.Mesh(new THREE.TubeGeometry(browCurve, 20, 0.0012, 6),
+      std(srgb('#43301f'), { roughness: 0.95 }));
+    brow.visible = false; // brow is painted into the vertex colours
+    brow.position.y = 0.012;
     head.add(brow);
     eyes.push({ eye, lid, brow, side });
   }
-  // short dark hair: a close shell over the back and sides of the skull
-  // with a tidy hairline above the forehead, visible below the cap
-  const hairBack = ellipsoid(0.172, hair, -0.045, 0.055, 0, 0.94, 1.02, 0.94);
-  head.add(hairBack);
-  const hairNape = ellipsoid(0.1, hair, -0.105, -0.085, 0, 0.8, 0.95, 0.9);
-  head.add(hairNape);
-  const hairline = ellipsoid(0.145, hair, 0.045, 0.115, 0, 0.9, 0.62, 0.94);
-  head.add(hairline);
-  // plain navy baseball cap worn forwards: panelled dome, curved peak
-  // shading the eyes a little, button on top, strap at the back
-  const capDome = ellipsoid(0.185, cap, -0.015, 0.145, 0, 1.02, 0.78, 0.96);
-  head.add(capDome);
-  const capBand = new THREE.Mesh(new THREE.CylinderGeometry(0.184, 0.19, 0.055, 26), cap);
-  capBand.position.set(-0.012, 0.108, 0);
-  capBand.scale.z = 0.95;
-  capBand.castShadow = true;
-  head.add(capBand);
-  const peak = ellipsoid(0.16, capBrim, 0.2, 0.1, 0, 1.25, 0.16, 0.92);
-  peak.rotation.z = -0.14;
-  head.add(peak);
-  const peakUnder = ellipsoid(0.15, capBrim, 0.2, 0.088, 0, 1.2, 0.12, 0.88);
-  peakUnder.rotation.z = -0.14;
-  head.add(peakUnder);
-  head.add(ellipsoid(0.028, capBrim, -0.015, 0.285, 0, 1, 0.55, 1)); // top button
-  for (const a of [-0.9, -0.3, 0.3, 0.9]) { // panel seams over the dome
-    head.add(capsuleBetween(
-      V3(-0.015 + Math.cos(a) * 0.16, 0.13, Math.sin(a) * 0.16),
-      V3(-0.015, 0.275, 0), 0.006, capBrim));
+
+  // short hair following the skull under the cap: shell, nape and
+  // sideburns, hairline clear of the forehead
+  const hairMat = std(srgb('#4a3423'),
+    { roughness: 0.95, bumpMap: hair.bumpMap, bumpScale: 0.01, side: THREE.DoubleSide });
+  const hairShell = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 64, 36, 0, Math.PI * 2, 0, 1.55), hairMat);
+  hairShell.scale.set(0.161, 0.212, 0.151);
+  hairShell.position.set(-0.016, 0.026, 0);
+  hairShell.rotation.z = 0.27; // edge drops at the back, rises at the front
+  const nape = ellipsoid(0.105, hairMat, -0.095, -0.06, 0, 0.78, 1.0, 0.92);
+  head.add(nape);
+  hairShell.castShadow = true;
+  head.add(hairShell);
+  for (const side of [-1, 1]) {
+    head.add(ellipsoid(0.022, hairMat, 0.002, -0.012, side * 0.132, 0.5, 1.0, 0.36));
   }
-  // gentle warm fill from the camera side so the cap peak never drops
-  // a dark shadow band across the eyes
-  const faceFill = new THREE.PointLight(0xffe0bc, 0.2, 4.5, 2);
-  faceFill.position.set(1.15, 0.35, 1.45);
+
+  // baseball cap sitting on the hair, peak clear of the eyes
+  const capMat = std(srgb('#33465e'), { roughness: 0.92 });
+  const brimMat = std(srgb('#2a3a4f'), { roughness: 0.94 });
+  const capDome = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 48, 26, 0, Math.PI * 2, 0, 1.52), capMat);
+  capDome.scale.set(0.172, 0.146, 0.16);
+  capDome.position.set(-0.012, 0.098, 0);
+  capDome.castShadow = true;
+  head.add(capDome);
+  const peak = new THREE.Mesh(new THREE.CylinderGeometry(
+    0.108, 0.108, 0.009, 28, 1, false, Math.PI / 2 - 0.92, 1.84), brimMat);
+  peak.position.set(0.148, 0.11, 0);
+  peak.scale.set(1.28, 1, 1);
+  peak.rotation.z = -0.09;
+  peak.castShadow = true;
+  head.add(peak);
+  head.add(ellipsoid(0.02, brimMat, -0.012, 0.238, 0, 1, 0.55, 1));
+  for (const a of [-0.85, -0.28, 0.28, 0.85]) {
+    head.add(capsuleBetween(
+      V3(-0.012 + Math.cos(a) * 0.155, 0.115, Math.sin(a) * 0.148),
+      V3(-0.012, 0.23, 0), 0.0035, brimMat));
+  }
+  const faceFill = new THREE.PointLight(0xffe4c4, 0.1, 4.5, 2);
+  faceFill.position.set(1.2, 0.3, 1.5);
   head.add(faceFill);
   head.userData = { eyes, mouthLine, upperLip, lowerLip };
   return head;
@@ -339,7 +453,8 @@ export function buildHumanAngler() {
   torso.add(belt);
   torso.add(box(0.04, 0.07, 0.12, mats.metal, 0.255, -0.03, 0));
   // neck and trapezius into the hoodie shoulders
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.095, 0.2, 16), mats.skin);
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.095, 0.2, 16),
+    std(new THREE.Color('#c98f66').convertSRGBToLinear(), { roughness: 0.62 }));
   neck.position.set(0.035, 0.9, 0);
   neck.castShadow = true;
   torso.add(neck);
@@ -347,10 +462,10 @@ export function buildHumanAngler() {
     torso.add(capsuleBetween(V3(0.02, 0.98, side * 0.05), V3(-0.02, 0.78, side * 0.31),
       0.082, mats.jacket)); // trapezius into the broad shoulders
   }
-  const head = buildHead(mats);
-  head.position.set(0.055, 1.14, 0);
-  head.rotation.y = -0.58; // friendly three-quarter turn toward the camera
-  head.scale.setScalar(1.27); // face readable at screenshot size
+  const head = buildNaturalHead(mats);
+  head.position.set(0.055, 1.15, 0);
+  head.rotation.y = -0.52; // friendly three-quarter turn toward the camera
+  head.scale.set(1.18, 1.11, 1.18); // face readable at screenshot size
   torso.add(head);
   angler.add(torso);
 
@@ -405,7 +520,7 @@ export function poseHumanAngler(angler, view, gripWorld, buttWorld, crankWorld, 
   abdomen.scale.set(0.96 * breath, 1.06, 1.18 * breath);
   // head: look toward bobber/fish (right and down), snap up on the bite
   const lookDown = view.state === 'waiting' || reeling ? 0.3 : view.state === 'bite' ? -0.05 : 0.12;
-  head.rotation.y = -0.58 + Math.sin(t * 0.7) * 0.07 + (reeling ? 0.18 : 0);
+  head.rotation.y = -0.52 + Math.sin(t * 0.7) * 0.07 + (reeling ? 0.18 : 0);
   head.rotation.z = -lookDown + (tense ? Math.sin(t * 26) * 0.012 : 0);
   head.rotation.x = Math.sin(t * 0.9) * 0.03;
   // blink every few seconds; under tension he looks focused, never
@@ -414,13 +529,14 @@ export function poseHumanAngler(angler, view, gripWorld, buttWorld, crankWorld, 
   const blinkPhase = (t % 3.7) / 3.7;
   const blink = blinkPhase > 0.955 ? Math.sin((blinkPhase - 0.955) / 0.045 * Math.PI) : 0;
   for (const { lid, brow, side } of head.userData.eyes) {
-    lid.scale.y = 0.56 + blink * 1.5;
-    lid.position.y = 0.016 - blink * 0.02;
-    brow.position.y = tense ? 0.004 : 0;
+    lid.visible = blink > 0.03; // lid shell only shows mid-blink
+    lid.scale.y = 1 + blink * 1.7;
+    lid.position.y = 0.004 - blink * 0.017;
+    brow.position.y = 0.012 + (tense ? 0.003 : 0);
     brow.rotation.x = side * 0.02;
   }
-  head.userData.mouthLine.scale.z = view.state === 'caught' ? 1.4 : tense ? 0.95 : 1.08;
-  head.userData.lowerLip.position.y = view.state === 'caught' ? -0.145 : -0.132;
+  head.userData.mouthLine.scale.z = view.state === 'caught' ? 1.3 : tense ? 0.96 : 1.05;
+  head.userData.lowerLip.position.y = view.state === 'caught' ? -0.005 : 0;
 
   angler.updateMatrixWorld(true);
   const cranking = reeling && view.holding;

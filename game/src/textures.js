@@ -256,6 +256,232 @@ export function hairTexture() {
   });
 }
 
+// Painted human face for the angler's head. The head is a UV-mapped
+// ellipsoid whose face points at u=0.5, so this 1024px equirect canvas
+// carries every facial feature as paint — almond eyes, brows, nose
+// shading, lips — instead of geometry stuck onto the skull. Feature
+// placement follows anatomy: eyes at mid-head height, nose base near
+// 60% of the face, mouth near 72%, with real chin below it. Three
+// moods share the painting: calm, blink and a caught-fish smile.
+export function faceTexture(mood = 'calm') {
+  const S = 1024;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = S;
+  const g = canvas.getContext('2d');
+  const rand = rng(4711);
+  const cx = S / 2;
+  // warm skin with a gentle vertical falloff into the jaw shadow
+  const skin = g.createLinearGradient(0, 0, 0, S);
+  skin.addColorStop(0, '#d99a68');
+  skin.addColorStop(0.42, '#e0a474');
+  skin.addColorStop(0.72, '#d69564');
+  skin.addColorStop(1, '#c98a5e');
+  g.fillStyle = skin;
+  g.fillRect(0, 0, S, S);
+  // soft modelling: forehead and cheek highlights, temple and jaw shade
+  const glow = (x, y, r, color, alpha) => {
+    const grad = g.createRadialGradient(x, y, 2, x, y, r);
+    grad.addColorStop(0, color);
+    grad.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalAlpha = alpha;
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill();
+    g.globalAlpha = 1;
+  };
+  glow(cx, 360, 210, '#f6cf9f', 0.5); // forehead light
+  glow(cx - 118, 585, 105, '#f2c493', 0.42); // cheekbones
+  glow(cx + 118, 585, 105, '#f2c493', 0.42);
+  glow(cx - 128, 618, 74, '#e2906a', 0.2); // faint healthy colour
+  glow(cx + 128, 618, 74, '#e2906a', 0.2);
+  glow(cx - 215, 470, 120, '#b97a4e', 0.34); // temples
+  glow(cx + 215, 470, 120, '#b97a4e', 0.34);
+  glow(cx, 905, 230, '#a96f45', 0.42); // under-jaw shade
+  speckle(g, S, rand, 2600, ['#d99e72', '#f2cda6', '#c98a5c'], 0.5, 1.5, 0.16);
+  // hair mass at the back and sides (u far from the face centre) with a
+  // soft hairline; the cap covers most of the crown
+  for (let i = 0; i < 5200; i++) {
+    const x = rand() * S;
+    const du = Math.abs(x - cx) / S; // 0 at face centre, 0.5 at the back
+    const hairline = 255 + Math.max(0, du - 0.1) * 1500;
+    const y = rand() * S;
+    if (y > hairline && du < 0.21) continue; // keep the face clear
+    if (y > 430 && du < 0.27) continue; // cheeks and jaw stay clean skin
+    if (y > 760 && du < 0.34) continue; // neck stays skin at the sides
+    g.strokeStyle = ['#4c3524', '#5f4330', '#6e5138', '#3e2b1d'][Math.floor(rand() * 4)];
+    g.globalAlpha = 0.55 + rand() * 0.45;
+    g.lineWidth = 1.1 + rand() * 1.3;
+    const len = 16 + rand() * 30;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + (rand() - 0.5) * 6, y + len * 0.55, x + (rand() - 0.5) * 9, y + len);
+    g.stroke();
+  }
+  g.globalAlpha = 1;
+  // ears painted at the head's sides (u=0.25 / 0.75), level with the nose
+  for (const side of [-1, 1]) {
+    const ex = cx + side * 256;
+    glow(ex, 545, 52, '#d99e72', 0.85);
+    g.strokeStyle = 'rgba(150,95,60,0.65)';
+    g.lineWidth = 5;
+    g.beginPath(); g.ellipse(ex, 545, 26, 44, 0, 0, 6.3); g.stroke();
+    g.lineWidth = 4;
+    g.beginPath(); g.ellipse(ex + side * 3, 548, 12, 24, 0, 0, 6.3); g.stroke();
+  }
+  const eyeY = 484, eyeDX = 76;
+  // eye sockets: the faintest warm shadow so the eyes sit *in* the face
+  glow(cx - eyeDX, eyeY, 56, '#c98a5e', 0.3);
+  glow(cx + eyeDX, eyeY, 56, '#c98a5e', 0.3);
+  // brows: individual hairs along a relaxed, gently arched line
+  for (const side of [-1, 1]) {
+    const bx = cx + side * eyeDX;
+    const browY = mood === 'focus' ? 442 : 436;
+    for (let i = 0; i < 130; i++) {
+      const t = rand();
+      const x = bx + side * (t - 0.42) * 88;
+      const y = browY - Math.sin(t * Math.PI) * 9 + (rand() - 0.5) * 5;
+      g.strokeStyle = ['#4c3524', '#5f4330', '#3e2b1d'][Math.floor(rand() * 3)];
+      g.globalAlpha = 0.55 + rand() * 0.45;
+      g.lineWidth = 2.3;
+      g.beginPath();
+      g.moveTo(x, y);
+      g.lineTo(x + side * (5 + rand() * 5), y - 2.5 + rand() * 3);
+      g.stroke();
+    }
+  }
+  g.globalAlpha = 1;
+  // eyes: almond whites, brown iris, upper lash line, soft lower lid.
+  // Sized like a person's — one eye width between the eyes.
+  for (const side of [-1, 1]) {
+    const ex = cx + side * eyeDX;
+    if (mood === 'blink') {
+      g.strokeStyle = '#6e4a30';
+      g.lineWidth = 4;
+      g.lineCap = 'round';
+      g.beginPath();
+      g.moveTo(ex - 25, eyeY - 2);
+      g.quadraticCurveTo(ex, eyeY + 9, ex + 25, eyeY - 3);
+      g.stroke();
+      continue;
+    }
+    g.beginPath(); // almond outline
+    g.moveTo(ex - 42, eyeY);
+    g.quadraticCurveTo(ex - 12, eyeY - 20, ex + 16, eyeY - 17);
+    g.quadraticCurveTo(ex + 35, eyeY - 11, ex + 42, eyeY - 1);
+    g.quadraticCurveTo(ex + 16, eyeY + 15, ex - 12, eyeY + 15);
+    g.quadraticCurveTo(ex - 32, eyeY + 12, ex - 42, eyeY);
+    g.closePath();
+    const white = g.createLinearGradient(0, eyeY - 13, 0, eyeY + 11);
+    white.addColorStop(0, '#e9ded0');
+    white.addColorStop(0.45, '#f7f1e6');
+    white.addColorStop(1, '#e3d3c0');
+    g.fillStyle = white;
+    g.fill();
+    g.save();
+    g.clip();
+    const iris = g.createRadialGradient(ex + 2, eyeY - 2, 1, ex + 2, eyeY - 1, 11);
+    iris.addColorStop(0, '#7a4b26');
+    iris.addColorStop(0.65, '#54331a');
+    iris.addColorStop(1, '#33200f');
+    g.fillStyle = iris;
+    g.beginPath(); g.arc(ex + 2, eyeY - 1, 16, 0, 6.3); g.fill();
+    g.fillStyle = '#140c06';
+    g.beginPath(); g.arc(ex + 2, eyeY - 1, 7.2, 0, 6.3); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath(); g.arc(ex + 7, eyeY - 6, 3, 0, 6.3); g.fill();
+    g.fillStyle = 'rgba(190,120,80,0.35)'; // inner corner warmth
+    g.beginPath(); g.arc(ex - side * 24, eyeY + 1, 4, 0, 6.3); g.fill();
+    g.restore();
+    g.strokeStyle = '#4a3020'; // upper lash line
+    g.lineWidth = 5;
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(ex - 42, eyeY);
+    g.quadraticCurveTo(ex - 8, eyeY - 18, ex + 15, eyeY - 14);
+    g.quadraticCurveTo(ex + 35, eyeY - 11, ex + 42, eyeY - 1);
+    g.stroke();
+    g.strokeStyle = 'rgba(150,100,66,0.55)'; // lower lid + crease
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(ex - 20, eyeY + 8);
+    g.quadraticCurveTo(ex, eyeY + 13, ex + 20, eyeY + 6);
+    g.stroke();
+    g.strokeStyle = 'rgba(160,108,72,0.4)';
+    g.beginPath();
+    g.moveTo(ex - 22, eyeY - 17);
+    g.quadraticCurveTo(ex, eyeY - 24, ex + 22, eyeY - 16);
+    g.stroke();
+  }
+  // nose: bridge shading, a soft tip highlight, nostril wings and base
+  // shadow — paint only, the geometry bump underneath is tiny
+  g.lineCap = 'round';
+  for (const side of [-1, 1]) {
+    g.strokeStyle = 'rgba(150,92,54,0.42)';
+    g.lineWidth = 8;
+    g.beginPath();
+    g.moveTo(cx + side * 13, 508);
+    g.quadraticCurveTo(cx + side * 15, 542, cx + side * 19, 578);
+    g.stroke();
+    g.strokeStyle = 'rgba(125,74,44,0.7)'; // nostril wing curve
+    g.lineWidth = 6;
+    g.beginPath();
+    g.moveTo(cx + side * 8, 596);
+    g.quadraticCurveTo(cx + side * 24, 602, cx + side * 27, 588);
+    g.stroke();
+    g.fillStyle = 'rgba(96,58,38,0.8)'; // nostril
+    g.beginPath();
+    g.ellipse(cx + side * 13, 600, 6.5, 3.6, side * 0.35, 0, 6.3);
+    g.fill();
+  }
+  glow(cx, 578, 26, '#f6cf9f', 0.55); // tip light
+  glow(cx, 614, 34, '#b97a4e', 0.35); // shadow under the nose
+  // mouth: natural lips with volume and a gentle resting smile
+  const mouthY = 664;
+  const smile = mood === 'smile' ? 13 : mood === 'focus' ? 2 : 7;
+  const halfW = mood === 'smile' ? 64 : 57;
+  glow(cx, mouthY + 26, 44, '#c98a5e', 0.28); // chin crease shade below
+  g.beginPath(); // upper lip
+  g.moveTo(cx - halfW, mouthY - smile * 0.55);
+  g.quadraticCurveTo(cx - 18, mouthY - 13, cx - 5, mouthY - 8);
+  g.quadraticCurveTo(cx, mouthY - 11, cx + 5, mouthY - 8);
+  g.quadraticCurveTo(cx + 18, mouthY - 13, cx + halfW, mouthY - smile * 0.55);
+  g.quadraticCurveTo(cx + 16, mouthY + 1, cx, mouthY + 1);
+  g.quadraticCurveTo(cx - 16, mouthY + 1, cx - halfW, mouthY - smile * 0.55);
+  g.closePath();
+  g.fillStyle = '#9c5540';
+  g.fill();
+  g.beginPath(); // fuller lower lip catching the light
+  g.moveTo(cx - halfW + 3, mouthY - smile * 0.45);
+  g.quadraticCurveTo(cx, mouthY + 4, cx + halfW - 3, mouthY - smile * 0.45);
+  g.quadraticCurveTo(cx + 22, mouthY + 19, cx, mouthY + 20);
+  g.quadraticCurveTo(cx - 22, mouthY + 19, cx - halfW + 3, mouthY - smile * 0.45);
+  g.closePath();
+  const lower = g.createLinearGradient(0, mouthY, 0, mouthY + 21);
+  lower.addColorStop(0, '#b56a4e');
+  lower.addColorStop(1, '#93503a');
+  g.fillStyle = lower;
+  g.fill();
+  g.strokeStyle = 'rgba(92,44,32,0.95)'; // mouth line, corners lifted
+  g.lineWidth = 4.5;
+  g.beginPath();
+  g.moveTo(cx - halfW, mouthY - smile * 0.55);
+  g.quadraticCurveTo(cx, mouthY + 3, cx + halfW, mouthY - smile * 0.55);
+  g.stroke();
+  glow(cx, mouthY + 11, 20, '#e8a583', 0.4); // lower-lip sheen
+  // faint smile creases from nose wings to mouth corners
+  for (const side of [-1, 1]) {
+    g.strokeStyle = 'rgba(169,111,69,0.32)';
+    g.lineWidth = 3.5;
+    g.beginPath();
+    g.moveTo(cx + side * 30, 600);
+    g.quadraticCurveTo(cx + side * 46, 632, cx + side * (halfW + 4), mouthY - smile * 0.4);
+    g.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.encoding = THREE.sRGBEncoding;
+  texture.anisotropy = 8;
+  return texture;
+}
+
 // Puffy alpha cloud billboard, tinted by time of day and weather.
 export function cloudTexture() {
   const canvas = document.createElement('canvas');

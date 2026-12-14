@@ -1,16 +1,29 @@
 // Amberline Lagoon — main game: state, casting, the bite, the reel fight,
-// progression, modes and screenshot staging. Scene painting lives in
-// scene.js, fish in fish-art.js, panels in ui.js, sound in audio.js.
+// progression, modes and screenshot staging. The lagoon itself is a
+// natural-light realistic Three.js scene (scene3d.js, the human angler in
+// angler.js, procedural textures in textures.js); meters and aim labels
+// draw on a 2D overlay so they stay readable over the water. Fish
+// portraits live in fish-art.js, panels in ui.js, sound in audio.js.
 
 import { SPECIES, LOCATIONS, GEAR, BAITS, QUESTS, ACHIEVEMENTS, RARITIES, WEATHERS,
   phaseForHour, speciesById, locationById, xpForLevel, levelTitle } from './data.js';
-import { drawSky, drawHills, drawWater, drawDockAndAngler, VIEW } from './scene.js';
-import { drawFish, drawFishPortrait } from './fish-art.js';
+import { createScene3D } from './scene3d.js';
+import { drawFishPortrait } from './fish-art.js';
 import * as sfx from './audio.js';
 import { PANELS, closePanel, panelOpen, showJournal, showPause } from './ui.js';
 
+// The playfield keeps the 1280x720 layout the gameplay maths was tuned for;
+// scene3d.js maps these coordinates into the 3D world.
+const VIEW = { w: 1280, h: 720, waterY: 438, dockEndX: 372, anglerX: 306 };
 const canvas = document.getElementById('game');
-const ctx = canvas.getContext('2d');
+const ctx = document.getElementById('overlay').getContext('2d');
+let scene3d = null;
+try {
+  scene3d = createScene3D(canvas);
+} catch (err) {
+  document.getElementById('webgl-fallback').style.display = 'block';
+  console.warn('WebGL unavailable:', err);
+}
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
 const SHOT = params.get('shot');
@@ -461,16 +474,13 @@ function endTournament() {
 
 // ----------------------------------------------------------------- draw ---
 function drawAimMarker() {
+  // The glowing aim ring itself is 3D (scene3d.js); the overlay only carries
+  // the depth-zone label so it stays crisp over the water.
   if (game.state !== 'idle' && game.state !== 'charging') return;
   const y = VIEW.waterY + 34 + (game.aimX - 470) * 0.16;
   const zone = depthZoneFor(game.aimX);
   ctx.save();
-  ctx.strokeStyle = 'rgba(255,217,138,0.9)';
-  ctx.lineWidth = 2.4;
-  ctx.setLineDash([7, 6]);
-  ctx.beginPath(); ctx.ellipse(game.aimX, y, 46, 13, 0, 0, Math.PI * 2); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle = 'rgba(10,24,40,0.78)';
+  ctx.fillStyle = 'rgba(10,24,40,0.82)';
   const label = zone === 'deep' ? 'DEEP · rare fish' : zone === 'mid' ? 'MID WATER' : 'SHALLOWS · easy fish';
   ctx.font = '700 14px Trebuchet MS, sans-serif';
   const w = ctx.measureText(label).width + 22;
@@ -481,44 +491,7 @@ function drawAimMarker() {
   ctx.restore();
 }
 
-function drawLineAndBobber(rodTip) {
-  const st = game.state;
-  if (['idle', 'charging'].includes(st)) {
-    // lure dangling from the rod tip, swaying
-    const lx = rodTip.x + Math.sin(game.t * 1.8) * 7, ly = rodTip.y + 58;
-    ctx.strokeStyle = 'rgba(240,246,250,0.85)'; ctx.lineWidth = 1.6;
-    ctx.beginPath(); ctx.moveTo(rodTip.x, rodTip.y); ctx.lineTo(lx, ly); ctx.stroke();
-    ctx.fillStyle = '#e84f3f';
-    ctx.beginPath(); ctx.arc(lx, ly + 5, 6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(lx, ly + 1, 6, Math.PI, Math.PI * 2); ctx.fill();
-    return;
-  }
-  if (st === 'caught' || st === 'escaped') return;
-  const b = game.bobber;
-  const sag = st === 'reeling' ? 4 : 42;
-  ctx.strokeStyle = game.reel.tension > 80 && st === 'reeling' ? 'rgba(255,120,100,0.95)' : 'rgba(240,246,250,0.9)';
-  ctx.lineWidth = st === 'reeling' ? 2.2 : 1.7;
-  ctx.beginPath();
-  ctx.moveTo(rodTip.x, rodTip.y);
-  ctx.quadraticCurveTo((rodTip.x + b.x) / 2, Math.max(rodTip.y, b.y) + sag, b.x, b.y);
-  ctx.stroke();
-  if (st === 'reeling' && game.fish) {
-    const f = game.fish;
-    const size = clamp(70 + f.kg * 7, 78, 240);
-    const wag = Math.sin(game.t * (game.reel.surge === 'surge' ? 17 : 10));
-    drawFish(ctx, f.species, b.x - 26, b.y + 16, size,
-      { flip: true, wag, angle: Math.sin(game.t * 5) * 0.16 - 0.08, glow: f.species.rarity === 'legendary' });
-  } else {
-    const dip = st === 'bite' ? 9 : st === 'waiting' ? Math.sin(game.t * 3.2) * 2.4 : 0;
-    ctx.fillStyle = '#e84f3f';
-    ctx.beginPath(); ctx.arc(b.x, b.y + dip, 8, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff';
-    ctx.beginPath(); ctx.arc(b.x, b.y + dip - 3, 8, Math.PI, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#26313a'; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(b.x, b.y + dip - 8); ctx.lineTo(b.x, b.y + dip - 17); ctx.stroke();
-  }
-}
+// Line, bobber and the fighting fish are 3D now (scene3d.js).
 
 function drawMeters() {
   const cx = VIEW.w / 2;
@@ -579,29 +552,7 @@ function drawMeters() {
   }
 }
 
-function draw() {
-  const loc = spot(), ph = phase();
-  const { sunX } = drawSky(ctx, loc, ph, game.t, game.weather);
-  drawHills(ctx, loc, ph);
-  drawWater(ctx, loc, ph, game.t, game.weather, sunX);
-  // fish shadows under the surface
-  for (const sh of game.shadows) {
-    drawFish(ctx, sh.species, sh.x, sh.y, sh.size,
-      { flip: sh.dir < 0, wag: Math.sin(game.t * 3.4 + sh.phase), silhouette: true, alpha: 0.5 });
-  }
-  // the hooked / approaching fish shadow near the bobber
-  if ((game.state === 'waiting' || game.state === 'bite') && game.fish) {
-    const f = game.fish;
-    const approach = game.state === 'bite' ? 0 : clamp(1 - game.biteTimer / 4, 0, 1);
-    const fx = game.bobber.x - 120 + approach * 96 + Math.sin(game.t * 2.2) * 12;
-    drawFish(ctx, f.species, fx, game.bobber.y + 34, clamp(64 + f.kg * 6, 70, 210),
-      { wag: Math.sin(game.t * 6), silhouette: true, alpha: 0.72 });
-  }
-  for (const r of game.ripples) {
-    ctx.strokeStyle = `rgba(230,245,250,${0.55 * (1 - r.t / 1.4)})`;
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.ellipse(r.x, r.y, r.r, r.r * 0.3, 0, 0, Math.PI * 2); ctx.stroke();
-  }
+function draw(dt = 0.016) {
   const pose = {
     lean: game.state === 'reeling' ? -0.7 : game.state === 'charging' ? 0.35 : 0.1,
     crouch: game.state === 'reeling' ? 0.7 : 0,
@@ -610,20 +561,28 @@ function draw() {
     rodBend: game.state === 'reeling' ? clamp(game.reel.tension / 130, 0.15, 0.85)
       : game.state === 'charging' ? game.charge * 0.3 : 0.06,
   };
-  drawDockAndAngler(ctx, loc, ph, game.t, pose);
   game.rodTip = lastRodTip(pose);
+  if (scene3d) {
+    scene3d.render({
+      location: spot(), phase: phase(), weather: game.weather, t: game.t,
+      state: game.state, aimX: game.aimX, charge: game.charge, holding: game.holding,
+      bobber: game.bobber, fish: game.fish, reel: game.reel, biteTimer: game.biteTimer,
+      shadows: game.shadows, pose,
+    }, dt);
+  }
+  // 2D overlay: aim label, sparkle particles, meters, vignette
+  ctx.clearRect(0, 0, VIEW.w, VIEW.h);
   drawAimMarker();
-  drawLineAndBobber(game.rodTip);
   for (const p of game.particles) {
+    if (p.kind !== 'spark') continue; // splashes are 3D particles now
     const a = 1 - p.t / p.life;
-    ctx.fillStyle = p.kind === 'spark' ? hexA(p.color, a) : `rgba(220,242,250,${a * 0.9})`;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.kind === 'spark' ? 3 : 2.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = hexA(p.color, a);
+    ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, Math.PI * 2); ctx.fill();
   }
   drawMeters();
-  // soft vignette
   const vg = ctx.createRadialGradient(640, 340, 420, 640, 360, 860);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(4,12,24,0.34)');
+  vg.addColorStop(1, 'rgba(4,12,24,0.30)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, VIEW.w, VIEW.h);
 }
@@ -631,8 +590,8 @@ function hexA(hex, a) {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
-// drawDockAndAngler draws the angler; recompute the rod tip with the same maths
-// so the line starts exactly at the rod end.
+// Playfield rod tip, used as the cast flight origin; scene3d.js bends the
+// 3D rod from the same pose.
 function lastRodTip(pose) {
   const groundY = VIEW.waterY + 6;
   const hipY = groundY - 62 + (pose.crouch || 0) * 10;
@@ -715,6 +674,7 @@ function changeSetting(kind) {
     if (save.settings.sound) sfx.playUiClick();
   } else if (kind === 'quality') {
     save.settings.quality = save.settings.quality === 'high' ? 'low' : 'high';
+    if (scene3d) scene3d.setQuality(save.settings.quality);
     toast(`Quality: ${save.settings.quality}`);
   } else if (kind === 'reset') {
     save = freshSave();
@@ -839,6 +799,7 @@ function stageShot(name) {
 }
 
 // ----------------------------------------------------------------- boot ---
+if (scene3d) scene3d.setQuality(save.settings.quality || 'high');
 sfx.setMuted(!save.settings.sound);
 $('btn-sound').textContent = save.settings.sound ? '🔊' : '🔇';
 spawnShadows();
@@ -854,9 +815,9 @@ function loop(now) {
   const dt = clamp((now - last) / 1000, 0, 0.05);
   last = now;
   update(SHOT ? dt * 0.35 : dt);
-  draw();
+  draw(SHOT ? dt * 0.35 : dt);
   frames += 1;
-  if (SHOT && frames === 26) window.__shotReady = true;
+  if (SHOT && frames === 14) window.__shotReady = true;
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

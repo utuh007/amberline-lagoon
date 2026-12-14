@@ -13,6 +13,21 @@
   #frame { position:relative; width:min(100vw, calc(100vh * 16 / 9)); aspect-ratio:16/9; }
   #game { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none;
     border-radius:6px; box-shadow:0 18px 60px rgba(0,0,0,.55); }
+  #overlay { position:absolute; inset:0; width:100%; height:100%; display:block;
+    pointer-events:none; z-index:4; border-radius:6px; }
+  /* Cinematic grade: warm centre, gentle vignette, like a still morning
+     photographed through a good lens. Pure CSS, no image assets. */
+  #grade { position:absolute; inset:0; pointer-events:none; z-index:3; border-radius:6px;
+    background:
+      radial-gradient(115% 92% at 50% 42%, rgba(255,214,150,.07) 0%, rgba(0,0,0,0) 46%,
+        rgba(8,18,34,.34) 100%),
+      linear-gradient(180deg, rgba(255,190,120,.05), rgba(0,0,0,0) 30%,
+        rgba(6,24,40,.12)); }
+  #webgl-fallback { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:9;
+    width:min(520px,88%); background:rgba(11,28,46,.97); border:2px solid #f2b544; border-radius:20px;
+    padding:24px 28px; text-align:center; display:none; box-shadow:0 24px 70px rgba(0,0,0,.7); }
+  #webgl-fallback h2 { margin:0 0 8px; color:#ffd98a; }
+  #webgl-fallback p { color:#d7e4ea; line-height:1.5; margin:0; }
   .hud { position:absolute; left:0; right:0; display:flex; align-items:center; gap:8px;
     padding:8px 12px; pointer-events:none; z-index:5; }
   #topbar { top:0; justify-content:space-between;
@@ -95,7 +110,14 @@
 <div id="stage">
   <div id="frame">
     <canvas id="game" width="1280" height="720"
-      aria-label="Amberline Lagoon fishing game: hold and release to cast, strike when the fish bites, then hold and release to reel without snapping the line"></canvas>
+      aria-label="Amberline Lagoon realistic 3D fishing game with a human angler: hold and release to cast, strike when the fish bites, then hold and release to reel without snapping the line"></canvas>
+    <div id="grade" aria-hidden="true"></div>
+    <canvas id="overlay" width="1280" height="720" aria-hidden="true"></canvas>
+    <div id="webgl-fallback" role="alert">
+      <h2>🎣 Amberline Lagoon needs WebGL</h2>
+      <p>This lagoon is rendered in real-time 3D. Please open it in a desktop browser
+      with hardware acceleration / WebGL enabled, then reload the page.</p>
+    </div>
 
     <div class="hud" id="topbar">
       <div class="row">
@@ -146,6 +168,7 @@
     <p id="status" role="status" aria-live="polite"></p>
   </div>
 </div>
+<script src="./vendor/three.min.js"></script>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
